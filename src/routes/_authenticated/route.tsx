@@ -5,12 +5,17 @@ import { AppShell, useSignOut } from "@/components/app-shell";
 import { PageLoading } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { isOwnerEmail } from "@/lib/access";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async () => {
     const { data } = await supabase.auth.getUser();
     if (!data.user) throw redirect({ to: "/auth" });
+    if (!isOwnerEmail(data.user.email)) {
+      await supabase.auth.signOut();
+      throw redirect({ to: "/auth" });
+    }
     const { data: isOwner } = await supabase.rpc("has_role", { _user_id: data.user.id, _role: "owner" });
     return { user: { id: data.user.id, email: data.user.email ?? "" }, isOwner: isOwner === true };
   },

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
+import { isOwnerEmail, OWNER_EMAIL } from "@/lib/access";
 import { pageHead } from "@/lib/head";
 
 export const Route = createFileRoute("/auth")({
@@ -42,8 +43,14 @@ function AuthPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    void supabase.auth.getSession().then(({ data }) => {
-      if (data.session) void navigate({ to: "/dashboard", replace: true });
+    void supabase.auth.getSession().then(async ({ data }) => {
+      if (!data.session) return;
+      if (isOwnerEmail(data.session.user.email)) {
+        void navigate({ to: "/dashboard", replace: true });
+        return;
+      }
+      await supabase.auth.signOut();
+      setError(`Only ${OWNER_EMAIL} can access this application.`);
     });
   }, [navigate]);
 
@@ -53,6 +60,7 @@ function AuthPage() {
     setNotice(null);
     const address = email.trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(address)) return setError("Enter a valid email address.");
+    if (!isOwnerEmail(address)) return setError(`Only ${OWNER_EMAIL} can access this application.`);
     if (mode !== "forgot" && password.length < 8) return setError("The password needs at least 8 characters.");
     setBusy(true);
     try {
